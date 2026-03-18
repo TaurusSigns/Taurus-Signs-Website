@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+:root {
+  --background: #000000;
+  --foreground: #ffffff;
+  --primary: #B22222; /* Deep Red */
+  --primary-foreground: #ffffff;
+  --secondary: #1a1a1a;
+  --secondary-foreground: #e5e5e5;
+  --accent: #00FFFF; /* Cyan Blue */
+  --accent-foreground: #000000;
+  --card: #121212;
+  --card-foreground: #ffffff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  
+  --font-header: var(--font-anton);
+  --font-montserrat: var(--font-montserrat);
+  --font-inter: var(--font-inter);
+  
+  --radius-xl: 0.5rem; /* More industrial sharp corners */
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground antialiased relative;
+    background-image: 
+      radial-gradient(circle at 20% 30%, #B2222205 0%, transparent 40%),
+      radial-gradient(circle at 80% 70%, #00FFFF05 0%, transparent 40%);
+  }
+
+  /* Industrial Texture Overlay */
+  body::before {
+    content: "";
+    @apply fixed inset-0 z-[-1] opacity-[0.03] pointer-events-none;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-header tracking-tight uppercase;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center px-6 py-3 bg-primary text-primary-foreground font-bold rounded shadow-lg shadow-primary/40 hover:bg-primary/90 transition-all active:translate-y-0.5;
+  }
+  
+  .btn-accent {
+    @apply inline-flex items-center justify-center px-6 py-3 bg-accent text-accent-foreground font-bold rounded shadow-lg shadow-accent/40 hover:bg-accent/90 transition-all active:translate-y-0.5;
+  }
+
+  .glass {
+    @apply bg-[#121212]/90 backdrop-blur-xl border border-white/5;
+  }
+
+  .bull-watermark {
+    @apply absolute -z-10 opacity-[0.02] pointer-events-none;
+  }
+}
