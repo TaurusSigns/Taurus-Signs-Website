@@ -8,6 +8,7 @@ interface QuoteItem {
   details?: string;
   file?: {
     name: string;
+    url: string;
   };
 }
 
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
       messageText += `   - Size: ${item.size}\n`;
       if (item.details) messageText += `   - Notes: ${item.details}\n`;
       if (item.file) messageText += `   - Attachment: ${item.file.name}\n`;
+      if (item.file) messageText += `   - File Link: ${item.file.url}\n`;
       messageText += `\n`;
     });
 

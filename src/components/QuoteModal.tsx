@@ -3,11 +3,12 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
-import { X, ArrowRight, Plus, MessageSquare } from "lucide-react";
+import { X, ArrowRight, Plus, MessageSquare, Loader2 } from "lucide-react";
 import { useModal } from "@/context/ModalContext";
 import { getIcon } from "@/lib/icons";
 import { Service } from "@/lib/supabase";
 import { useSettings } from "@/hooks/useSettings";
+import { supabase } from "@/lib/supabase";
 
 interface QuoteItem {
   id: string;
@@ -20,7 +21,7 @@ interface QuoteItem {
   details: string;
   file?: {
     name: string;
-    data: string; // base64
+    url: string; 
   };
 }
 
@@ -55,6 +56,38 @@ const QuoteFormInternal = ({ selectedService, closeQuoteModal, services }: { sel
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const uploadQuoteFile = async (file: File) => {
+    setIsUploading(true);
+    try {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${Math.random().toString(36).substring(2, 11)}_${Date.now()}.${fileExt}`;
+      const filePath = `quotes/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('assets')
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('assets')
+        .getPublicUrl(filePath);
+
+      updateDraft({ 
+        file: { 
+            name: file.name, 
+            url: publicUrl 
+        } 
+      });
+    } catch (err) {
+      console.error("Upload Error:", err);
+      alert("Failed to upload attachment. Please try again.");
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
 
 
@@ -414,30 +447,20 @@ const QuoteFormInternal = ({ selectedService, closeQuoteModal, services }: { sel
                                         
                                         <div className="flex flex-col gap-2">
                                             <label className="text-[10px] font-black uppercase text-accent tracking-widest">Attach File (Optional)</label>
-                                            <div className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-lg group hover:border-accent/50 transition-all">
+                                              <div className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-lg group hover:border-accent/50 transition-all">
                                                 <input 
                                                     type="file" 
                                                     id="file-upload"
+                                                    disabled={isUploading}
                                                     className="hidden"
                                                     onChange={(e) => {
                                                         const file = e.target.files?.[0];
-                                                        if (file) {
-                                                            const reader = new FileReader();
-                                                            reader.onloadend = () => {
-                                                                updateDraft({ 
-                                                                    file: { 
-                                                                        name: file.name, 
-                                                                        data: reader.result as string 
-                                                                    } 
-                                                                });
-                                                            };
-                                                            reader.readAsDataURL(file);
-                                                        }
+                                                        if (file) uploadQuoteFile(file);
                                                     }}
                                                 />
-                                                <label htmlFor="file-upload" className="cursor-pointer flex items-center gap-2 text-xs text-gray-400 hover:text-white transition-colors">
-                                                    <Plus className="w-4 h-4" />
-                                                    {draftItem.file ? `Change File: ${draftItem.file.name}` : "Upload logo / reference image"}
+                                                <label htmlFor="file-upload" className={`flex items-center gap-2 text-xs transition-colors ${isUploading ? 'text-gray-600' : 'cursor-pointer text-gray-400 hover:text-white'}`}>
+                                                    {isUploading ? <Loader2 className="animate-spin w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                                                    {isUploading ? "Syncing to Cloud..." : (draftItem.file ? `Change File: ${draftItem.file.name}` : "Upload logo / reference image")}
                                                 </label>
                                                 {draftItem.file && (
                                                     <button 
