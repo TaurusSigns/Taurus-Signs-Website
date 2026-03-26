@@ -2,8 +2,14 @@
 
 import { MessageCircle } from "lucide-react";
 
+import { useSettings } from "@/hooks/useSettings";
+
 const WhatsAppButton = () => {
-  const phoneNumber = "27712051096";
+  const { settings, loading } = useSettings();
+  
+  if (loading || !settings) return null;
+
+  const phoneNumber = settings.phone_whatsapp.replace(/\D/g, '');
   const message = "Hi Taurus Signs, I would like to inquire about your signage services.";
   
   const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;

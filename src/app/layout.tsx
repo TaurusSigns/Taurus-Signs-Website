@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Inter, Anton, Montserrat } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import WhatsAppButton from "@/components/WhatsAppButton";
+import AdminLayoutHider from "@/components/AdminLayoutHider";
+import LoadingScreen from "@/components/LoadingScreen";
+import CustomCursor from "@/components/CustomCursor";
+import ScrollProgress from "@/components/ScrollProgress";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const anton = Anton({ weight: "400", subsets: ["latin"], variable: "--font-anton" });
@@ -15,6 +16,10 @@ export const metadata: Metadata = {
   keywords: ["signage", "Vryburg", "number plates", "vehicle branding", "industrial signs", "Chromadek", "ACM"],
 };
 
+import { ModalProvider } from "@/context/ModalContext";
+import QuoteModal from "@/components/QuoteModal";
+import ContactModal from "@/components/ContactModal";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -23,12 +28,16 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${anton.variable} ${montserrat.variable} ${inter.variable}`}>
       <body className="bg-background text-foreground antialiased font-montserrat">
-        <Navbar />
-        <main className="min-h-screen">
-          {children}
-        </main>
-        <Footer />
-        <WhatsAppButton />
+        <ModalProvider>
+          <LoadingScreen />
+          <CustomCursor />
+          <ScrollProgress />
+          <AdminLayoutHider>
+            {children}
+          </AdminLayoutHider>
+          <QuoteModal />
+          <ContactModal />
+        </ModalProvider>
       </body>
     </html>
   );
