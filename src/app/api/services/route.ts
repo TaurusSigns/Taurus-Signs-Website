@@ -13,8 +13,7 @@ export async function GET() {
   // In our schema, we stored it almost identical to the JS objects
   const services = data.map(s => ({
     ...s,
-    hasCustomSize: s.has_custom_size,
-    // Note: icon is handled by icon_name on frontend
+    // has_custom_size is included by ...s and matches the database column and frontend interface
   }));
 
   return NextResponse.json(services);

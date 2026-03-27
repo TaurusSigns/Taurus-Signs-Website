@@ -660,7 +660,21 @@ export default function AdminPage() {
                         </motion.div>
                     )}
                     {activeEditorTab === 'options' && (
-                        <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="space-y-12"><div className="bg-white/5 p-8 rounded-3xl border border-white/5 space-y-10"><OptionListBuilder title="Material Types" options={editingService.types || []} onChange={(opts) => setEditingService({...editingService, types: opts})} /><div className="h-px bg-white/5" /><OptionListBuilder title="Product Variations" options={editingService.variations || []} onChange={(opts) => setEditingService({...editingService, variations: opts})} accentColor="accent" /><div className="h-px bg-white/5" /><OptionListBuilder title="Standard Sizes" options={editingService.sizes || []} onChange={(opts) => setEditingService({...editingService, sizes: opts})} /></div></motion.div>
+                        <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="space-y-12"><div className="bg-white/5 p-8 rounded-3xl border border-white/5 space-y-10"><OptionListBuilder title="Material Types" options={editingService.types || []} onChange={(opts) => setEditingService({...editingService, types: opts})} /><div className="h-px bg-white/5" /><OptionListBuilder title="Product Variations" options={editingService.variations || []} onChange={(opts) => setEditingService({...editingService, variations: opts})} accentColor="accent" /><div className="h-px bg-white/5" /><OptionListBuilder title="Standard Sizes" options={editingService.sizes || []} onChange={(opts) => setEditingService({...editingService, sizes: opts})} />
+<div className="mt-8 flex items-center justify-between p-6 bg-primary/5 border border-primary/20 rounded-2xl group hover:border-primary/40 transition-all">
+    <div className="space-y-1">
+        <h4 className="text-xs font-black uppercase tracking-widest text-white">Enable Custom Sizing</h4>
+        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-tight">Allow clients to specify custom width/height for this product</p>
+    </div>
+    <div 
+        onClick={() => setEditingService({...editingService, has_custom_size: !editingService.has_custom_size})}
+        className={`w-14 h-8 rounded-full transition-all relative flex items-center px-1 cursor-pointer ${editingService.has_custom_size ? 'bg-primary' : 'bg-zinc-800'}`}
+    >
+        <div className={`w-6 h-6 bg-white rounded-full shadow-lg transition-transform duration-300 ${editingService.has_custom_size ? 'translate-x-6' : 'translate-x-0'}`} />
+    </div>
+</div>
+</div>
+</motion.div>
                     )}
                 </div>
             </div>
@@ -702,7 +716,7 @@ export default function AdminPage() {
                 <div className="space-y-3">
                     <h3 className="text-2xl font-header uppercase tracking-tighter">Are you sure?</h3>
                     <p className="text-gray-400 text-sm font-medium leading-relaxed">
-                        Deleting "<span className="text-white font-bold">{imageToDelete.title}</span>" is permanent. You cannot undo this action.
+                        Deleting &quot;<span className="text-white font-bold">{imageToDelete.title}</span>&quot; is permanent. You cannot undo this action.
                     </p>
                 </div>
                 <div className="flex flex-col gap-3">
@@ -737,7 +751,7 @@ export default function AdminPage() {
                 <div className="space-y-3">
                     <h3 className="text-2xl font-header uppercase tracking-tighter">Remove Product?</h3>
                     <p className="text-gray-400 text-sm font-medium leading-relaxed">
-                        Deleting "<span className="text-white font-bold">{serviceToDelete.title}</span>" will remove it from the catalog.
+                        Deleting &quot;<span className="text-white font-bold">{serviceToDelete.title}</span>&quot; will remove it from the catalog.
                     </p>
                 </div>
                 <div className="flex flex-col gap-3">

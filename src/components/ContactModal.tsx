@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   X, Phone, MessageSquare, Mail, MapPin, 
@@ -9,10 +9,33 @@ import {
 import { useModal } from '@/context/ModalContext';
 import { useSettings } from '@/hooks/useSettings';
 import Image from 'next/image';
+import { formatWhatsAppNumber } from '@/lib/phoneUtils';
 
 const ContactModal = () => {
   const { isContactModalOpen, closeContactModal } = useModal();
   const { settings, loading } = useSettings();
+
+  useEffect(() => {
+    if (isContactModalOpen) {
+      document.body.style.overflow = 'hidden';
+      
+      // Push state to history to enable back button closure
+      window.history.pushState({ modal: 'contact' }, '');
+      
+      const handlePopState = () => {
+        closeContactModal();
+      };
+
+      window.addEventListener('popstate', handlePopState);
+      
+      return () => {
+        window.removeEventListener('popstate', handlePopState);
+        document.body.style.overflow = 'unset';
+      };
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+  }, [isContactModalOpen, closeContactModal]);
 
   const googleMapsUrl = settings ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(settings.address_physical + " Taurus Signs")}` : "#";
 
@@ -85,7 +108,7 @@ const ContactModal = () => {
                                     <div className="p-3 bg-accent/10 text-accent rounded-xl"><MessageSquare size={20} /></div>
                                     <h3 className="text-xs font-black uppercase tracking-widest text-gray-400">WhatsApp</h3>
                                 </div>
-                                <a href={`https://wa.me/${settings.phone_whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="text-xl font-header text-white group-hover:text-accent transition-colors">Start Chat <ExternalLink size={14} className="inline ml-1 opacity-50" /></a>
+                                <a href={`https://wa.me/${formatWhatsAppNumber(settings.phone_whatsapp)}`} target="_blank" rel="noopener noreferrer" className="text-xl font-header text-white group-hover:text-accent transition-colors">Start Chat <ExternalLink size={14} className="inline ml-1 opacity-50" /></a>
                             </div>
 
                             {/* Email */}

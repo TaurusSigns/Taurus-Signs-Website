@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from 'react';
-import * as Icons from 'lucide-react';
-import { Search, Upload, HelpCircle } from 'lucide-react';
+import { getIcon } from '@/lib/icons';
+import { Search, Upload } from 'lucide-react';
 
 // Curated list of relevant icons for signage/branding
 const CURATED_ICONS = [
@@ -76,10 +76,6 @@ export default function IconPicker({ value, onChange, onUploadToggle }: IconPick
 
       <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 gap-2 max-h-48 overflow-y-auto custom-scrollbar pr-2 p-2">
         {filteredIcons.map((name) => {
-          // Robust dynamic lookup
-          //@ts-expect-error - dynamic access
-          const IconComponent = Icons[name] || HelpCircle;
-
           return (
             <button
               key={name}
@@ -87,13 +83,11 @@ export default function IconPicker({ value, onChange, onUploadToggle }: IconPick
               className={`p-3 rounded-lg border transition-all flex items-center justify-center hover:bg-white/5 ${value === name ? 'bg-primary/20 border-primary text-primary' : 'bg-transparent border-white/5 text-gray-400 hover:border-white/20'}`}
               title={name}
             >
-              {/* Explicit dimensions and stroke to prevent collapse/dots issue */}
-              <IconComponent 
-                size={18} 
-                strokeWidth={2} 
-                color="currentColor"
-                style={{ width: '18px', height: '18px', display: 'block' }} 
-              />
+              {React.createElement(getIcon(name), { 
+                size: 18, 
+                strokeWidth: 2,
+                className: "w-4.5 h-4.5 block shrink-0" // Using 18px equivalent in TAILWIND (4.5 * 4 = 18)
+              })}
             </button>
           );
         })}

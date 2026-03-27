@@ -390,6 +390,18 @@ const QuoteFormInternal = ({ selectedService, closeQuoteModal, services }: { sel
                                             </button>
                                         ))}
 
+                                        {selectedServiceData.has_custom_size && (
+                                            <button
+                                                onClick={() => updateDraft({ size: "custom" })}
+                                                className={`flex items-center justify-between p-6 rounded-lg border transition-all text-left ${draftItem.size === "custom" ? 'bg-primary/20 border-primary' : 'bg-white/5 border-white/10 hover:border-white/30'}`}
+                                            >
+                                                <span className="text-white font-montserrat font-medium">Custom dimensions / Special size</span>
+                                                <div className={`w-6 h-6 rounded-full border flex items-center justify-center ${draftItem.size === "custom" ? 'border-accent bg-accent/20' : 'border-white/20'}`}>
+                                                    {draftItem.size === "custom" && <div className="w-2.5 h-2.5 bg-accent rounded-full" />}
+                                                </div>
+                                            </button>
+                                        )}
+
                                         {draftItem.size === "custom" && (
                                             <motion.div 
                                                 initial={{ height: 0, opacity: 0 }}
@@ -617,11 +629,24 @@ const QuoteModal = () => {
         .then(res => res.json())
         .then(data => setServices(data))
         .catch(err => console.error("Error fetching services:", err));
+
+      // Push state to history to enable back button closure
+      window.history.pushState({ modal: 'quote' }, '');
+      
+      const handlePopState = () => {
+        closeQuoteModal();
+      };
+
+      window.addEventListener('popstate', handlePopState);
+      
+      return () => {
+        window.removeEventListener('popstate', handlePopState);
+        document.body.style.overflow = 'unset';
+      };
     } else {
       document.body.style.overflow = 'unset';
     }
-    return () => { document.body.style.overflow = 'unset'; };
-  }, [isQuoteModalOpen]);
+  }, [isQuoteModalOpen, closeQuoteModal]);
 
   return (
     <AnimatePresence>
