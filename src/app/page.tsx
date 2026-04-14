@@ -6,12 +6,13 @@ import Link from "next/link";
 import { motion, useScroll, useTransform, useSpring, useMotionValue, useInView } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { useModal } from "@/context/ModalContext";
-import { getIcon } from "@/lib/icons";
 import { Service } from "@/lib/supabase";
+import { useSettings } from "@/hooks/useSettings";
 
 
 export default function Home() {
   const { openQuoteModal } = useModal();
+  const { settings } = useSettings();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const { scrollY } = useScroll();
@@ -126,7 +127,7 @@ export default function Home() {
                   <div className="relative">
                       <div className="absolute -top-10 -left-10 w-32 h-32 border-l-2 border-t-2 border-primary/30" />
                       <div className="absolute -bottom-10 -right-10 w-32 h-32 border-r-2 border-b-2 border-accent/30" />
-                      <Image src="/images/taurus_shop.jpg" alt="Taurus Signs Workshop Vryburg" width={600} height={400} className="rounded-sm grayscale brightness-75 border border-white/10" />
+                      <Image src="/images/taurus_shop.jpg" alt="Taurus Signs Workshop" width={600} height={400} className="rounded-sm grayscale brightness-75 border border-white/10 object-cover h-[400px]" />
                       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-primary px-8 py-6 shadow-2xl skew-x-12 border-r-4 border-accent">
                           <span className="text-2xl font-header text-white block -skew-x-12 leading-tight">Years of</span>
                           <span className="text-3xl font-header text-white block -skew-x-12 uppercase tracking-tighter">Excellence</span>
@@ -135,8 +136,7 @@ export default function Home() {
                   <div>
                       <motion.h2 variants={impactText} initial="hidden" whileInView="visible" viewport={{ once: false }} className="text-accent text-xs font-bold tracking-[0.4em] uppercase mb-6">Built in Vryburg</motion.h2>
                       <motion.h3 variants={impactText} initial="hidden" whileInView="visible" viewport={{ once: false }} className="text-5xl font-header mb-8 leading-tight">Centuries of <br /><span className="text-primary">Signage Mastery</span></motion.h3>
-                      <p className="text-gray-400 text-lg mb-8 font-montserrat leading-relaxed">Established at <span className="text-white font-bold">Vryburg</span>, Taurus Signs has defined the visual landscape of the North West. We combine old-school craftsmanship with modern technology.</p>
-                      <p className="text-gray-500 mb-10 font-montserrat italic">&quot;Our signs don&apos;t just mark a location; they represent a commitment to durability in the harsh South African sun.&quot;</p>
+                      <p className="text-gray-400 text-lg mb-8 font-montserrat leading-relaxed whitespace-pre-wrap">Established at Vryburg, Taurus Signs has defined the visual landscape of the North West. We combine old-school craftsmanship with modern technology.</p>
                   </div>
               </div>
           </div>
@@ -204,20 +204,6 @@ function ServiceCard({ service, index }: { service: Service, index: number }) {
 
       <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-30 transition-opacity z-10">
           <span className="text-6xl font-header">0{index + 1}</span>
-      </div>
-      <div className="w-14 h-14 bg-primary/20 text-primary rounded-sm flex items-center justify-center mb-8 border border-primary/20 group-hover:bg-primary group-hover:text-white transition-all relative z-10 backdrop-blur-sm">
-        {service.custom_icon_url ? (
-            <Image 
-                src={service.custom_icon_url} 
-                width={24} 
-                height={24} 
-                className="object-contain invert" 
-                alt="" 
-                unoptimized
-            />
-        ) : (
-            React.createElement(getIcon(service.icon_name), { className: "w-6 h-6 relative z-10" })
-        )}
       </div>
       <div className="relative z-10">
           <h4 className="text-xl md:text-2xl font-header mb-4 group-hover:text-accent transition-colors drop-shadow-lg">{service.title}</h4>

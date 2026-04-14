@@ -10,6 +10,12 @@ export interface CompanySettings {
   phone_whatsapp: string;
   address_physical: string;
   facebook_url: string;
+  about_text?: string;
+  about_image_url?: string;
+  about_subtitle?: string;
+  about_title_top?: string;
+  about_title_bottom?: string;
+  show_about_badge?: boolean;
 }
 
 export function useSettings() {

@@ -5,33 +5,21 @@ import {
   Plus, Edit2, Trash2, Save, X, Lock, LayoutGrid, 
   FileText, Image as ImageIcon, Settings as SettingsIcon, 
   Loader2, LogOut, Globe, Upload, Mail, MapPin, 
-  MessageSquare
+  MessageSquare, Shield, User, Key, RefreshCcw
 } from 'lucide-react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import AssetUpload from '@/components/admin/AssetUpload';
-import OptionListBuilder from '@/components/admin/OptionListBuilder';
-import IconPicker from '@/components/admin/IconPicker';
-import { getIcon } from '@/lib/icons';
+import { supabase } from '@/lib/supabase';
+import { DEFAULT_SERVICES, DEFAULT_SETTINGS } from '@/data/defaults';
 
 // --- Interfaces ---
-
-interface ServiceOption {
-  label: string;
-  value: string;
-}
 
 interface Service {
   id: string;
   title: string;
   description: string;
-  icon_name: string;
-  custom_icon_url?: string;
   image_url: string;
-  types: ServiceOption[];
-  variations: ServiceOption[];
-  sizes: ServiceOption[];
-  has_custom_size: boolean;
 }
 
 interface GalleryImage {
@@ -50,25 +38,35 @@ interface CompanySettings {
   phone_whatsapp: string;
   address_physical: string;
   facebook_url: string;
+  about_text?: string;
+  about_image_url?: string;
+  about_subtitle?: string;
+  about_title_top?: string;
+  about_title_bottom?: string;
+  show_about_badge?: boolean;
 }
 
-type MainTab = 'catalog' | 'gallery' | 'settings';
-type EditorTab = 'general' | 'media' | 'options';
+type MainTab = 'catalog' | 'gallery' | 'settings' | 'security';
+type AuthView = 'login' | 'forgot' | 'reset';
+type EditorTab = 'general' | 'media';
 
 // --- Main Component ---
 
 export default function AdminPage() {
-  const [passkey, setPasskey] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authView, setAuthView] = useState<AuthView>('login');
+  const [authLoading, setAuthLoading] = useState(true);
   const [activeMainTab, setActiveMainTab] = useState<MainTab>('catalog');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [activeSecurityTab, setActiveSecurityTab] = useState<'password' | 'maintenance'>('password');
   
   // Catalog State
   const [services, setServices] = useState<Service[]>([]);
   const [editingService, setEditingService] = useState<Partial<Service> | null>(null);
   const [activeEditorTab, setActiveEditorTab] = useState<EditorTab>('general');
   const [savingService, setSavingService] = useState(false);
-  const [showIconUpload, setShowIconUpload] = useState(false);
 
   // Gallery State
   const [images, setImages] = useState<GalleryImage[]>([]);
@@ -85,48 +83,107 @@ export default function AdminPage() {
   const [savingSettings, setSavingSettings] = useState(false);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      fetchData();
+    async function checkUser() {
+        const { data: { session } } = await supabase.auth.getSession();
+        
+        // Check if we are in a recovery flow
+        const hash = window.location.hash;
+        if (hash.includes('type=recovery')) {
+            setAuthView('reset');
+        }
+
+        if (session) {
+            setIsAuthenticated(true);
+            fetchData();
+        }
+        setAuthLoading(false);
     }
-  }, [isAuthenticated]);
+    checkUser();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session) {
+            setIsAuthenticated(true);
+        } else {
+            setIsAuthenticated(false);
+        }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   const fetchData = async () => {
     setLoading(true);
     try {
       // Fetch Services
-      const resSvc = await fetch('/api/services');
-      const dataSvc = await resSvc.json();
-      setServices(Array.isArray(dataSvc) ? dataSvc : []);
+      const { data: dataSvc, error: errSvc } = await supabase.from('services').select('*').order('created_at', { ascending: true });
+      if (errSvc) throw errSvc;
+      setServices(dataSvc || []);
 
       // Fetch Gallery
-      const resGal = await fetch('/api/gallery');
-      const dataGal = await resGal.json();
-      setImages(Array.isArray(dataGal) ? dataGal : []);
+      const { data: dataGal, error: errGal } = await supabase.from('gallery').select('*').order('created_at', { ascending: false });
+      if (errGal) throw errGal;
+      setImages(dataGal || []);
 
       // Fetch Settings
-      const resSet = await fetch('/api/settings');
-      const dataSet = await resSet.json();
+      const { data: dataSet, error: errSet } = await supabase.from('settings').select('*').single();
+      if (errSet) throw errSet;
       setSettings(dataSet);
     } catch (err) {
       console.error("Fetch error:", err);
     } finally {
-      setLoading(true); // Wait, should be false
       setLoading(false);
     }
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleAuthAction = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (passkey === process.env.NEXT_PUBLIC_ADMIN_PASSKEY) {
-        setIsAuthenticated(true);
-    } else {
-        alert("Invalid Passkey");
+    setLoading(true);
+    try {
+        if (authView === 'reset') {
+            const { error } = await supabase.auth.updateUser({ password: authPassword });
+            if (error) throw error;
+            alert("Password updated! You are now logged in.");
+            setAuthView('login');
+            setIsAuthenticated(true);
+            fetchData();
+        } else {
+            const { error } = await supabase.auth.signInWithPassword({
+                email: authEmail,
+                password: authPassword,
+            });
+            if (error) throw error;
+            setIsAuthenticated(true);
+            fetchData();
+        }
+    } catch (err: any) {
+        console.error("Auth Error:", err);
+        alert(err.message || "Authentication failed. If you just signed up, check your email for a confirmation link!");
+    } finally {
+        setLoading(false);
     }
   };
 
-  const handleLogout = () => {
+  const handleForgotPassword = async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!authEmail) return alert("Please enter your email address.");
+      setLoading(true);
+      try {
+          const { error } = await supabase.auth.resetPasswordForEmail(authEmail, {
+              redirectTo: window.location.origin + '/admin',
+          });
+          if (error) throw error;
+          alert("Password reset email sent! Please check your inbox.");
+          setAuthView('login');
+      } catch (err: any) {
+          alert(err.message || "Failed to send reset email.");
+      } finally {
+          setLoading(false);
+      }
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     setIsAuthenticated(false);
-    setPasskey('');
   };
 
   // --- Service Actions ---
@@ -142,15 +199,8 @@ export default function AdminPage() {
     };
 
     try {
-      const res = await fetch('/api/services', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-passkey': passkey
-        },
-        body: JSON.stringify(finalService)
-      });
-      if (!res.ok) throw new Error('Failed to save');
+      const { error } = await supabase.from('services').upsert(finalService);
+      if (error) throw error;
       setEditingService(null);
       fetchData();
     } catch {
@@ -162,13 +212,9 @@ export default function AdminPage() {
 
   const handleDeleteService = async () => {
     if (!serviceToDelete) return;
-    setDeletingService(true);
     try {
-      const res = await fetch(`/api/services?id=${serviceToDelete.id}`, {
-        method: 'DELETE',
-        headers: { 'x-admin-passkey': passkey }
-      });
-      if (!res.ok) throw new Error('Failed to delete');
+      const { error } = await supabase.from('services').delete().eq('id', serviceToDelete.id);
+      if (error) throw error;
       setServiceToDelete(null);
       fetchData();
     } catch {
@@ -191,18 +237,8 @@ export default function AdminPage() {
     }
     setUploadingImage(true);
     try {
-      const res = await fetch('/api/gallery', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-passkey': passkey
-        },
-        body: JSON.stringify(newImage)
-      });
-      
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to upload image');
-      
+      const { error } = await supabase.from('gallery').insert(newImage);
+      if (error) throw error;
       setNewImage({ title: '', url: '', storage_path: '', category: 'Portfolio' });
       setShowGalleryUpload(false);
       fetchData();
@@ -216,18 +252,16 @@ export default function AdminPage() {
   const handleDeleteGallery = async () => {
     if (!imageToDelete) return;
     setDeletingImage(true);
-    console.log('[DELETE DEBUG] Starting delete for ID:', imageToDelete.id);
     try {
-      const res = await fetch(`/api/gallery?id=${imageToDelete.id}&storagePath=${encodeURIComponent(imageToDelete.storage_path)}`, {
-        method: 'DELETE',
-        headers: { 'x-admin-passkey': passkey }
-      });
-      console.log('[DELETE DEBUG] Status:', res.status);
-      const text = await res.text();
-      let data;
-      try { data = JSON.parse(text); } catch { data = { error: text }; }
-      
-      if (!res.ok) throw new Error(data.error || 'Failed to delete');
+      // 1. Delete from storage if it and path exists
+      if (imageToDelete.storage_path) {
+        const { error: storageError } = await supabase.storage.from('gallery').remove([imageToDelete.storage_path]);
+        if (storageError) console.warn("Storage removal warning:", storageError);
+      }
+
+      // 2. Delete from database
+      const { error: dbError } = await supabase.from('gallery').delete().eq('id', imageToDelete.id);
+      if (dbError) throw dbError;
       
       setImageToDelete(null);
       fetchData();
@@ -244,19 +278,13 @@ export default function AdminPage() {
     if (!settings) return;
     setSavingSettings(true);
     try {
-      const res = await fetch('/api/settings', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-passkey': passkey
-        },
-        body: JSON.stringify(settings)
-      });
+      const { error } = await supabase
+        .from('settings')
+        .upsert({ id: '00000000-0000-0000-0000-000000000000', ...settings });
       
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save');
+      if (error) throw error;
       
-      alert("Success: Company details updated colors.");
+      alert("Success: Company details updated.");
       fetchData();
     } catch (err) {
       alert("Settings Sync Error: " + (err instanceof Error ? err.message : String(err)));
@@ -265,7 +293,51 @@ export default function AdminPage() {
     }
   };
 
+  const handleUpdatePassword = async (newPassword: string) => {
+    if (!newPassword || newPassword.length < 6) return alert("Password must be at least 6 characters.");
+    setLoading(true);
+    try {
+        const { error } = await supabase.auth.updateUser({ password: newPassword });
+        if (error) throw error;
+        alert("Password updated successfully.");
+    } catch (err: any) {
+        alert(err.message || "Failed to update password");
+    } finally {
+        setLoading(false);
+    }
+  };
+
+  const handleResetServices = async () => {
+    if (!confirm("Are you sure? This will delete all custom services and restore the original 11 categories.")) return;
+    setLoading(true);
+    try {
+        // Clear all
+        const { error: delError } = await supabase.from('services').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+        if (delError) throw delError;
+
+        // Insert defaults
+        const { error: insError } = await supabase.from('services').insert(DEFAULT_SERVICES);
+        if (insError) throw insError;
+
+        alert("Services restored to factory default.");
+        fetchData();
+    } catch (err: any) {
+        alert("Reset failed: " + err.message);
+    } finally {
+        setLoading(false);
+    }
+  };
+
+
   // --- Auth Render ---
+
+  if (authLoading) {
+    return (
+        <div className="min-h-screen bg-black flex items-center justify-center">
+            <Loader2 className="animate-spin text-primary" size={48} />
+        </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
@@ -280,26 +352,76 @@ export default function AdminPage() {
           </div>
           <div className="relative z-10 flex flex-col items-center mb-10">
             <div className="p-5 bg-gradient-to-br from-primary/20 to-primary/5 rounded-2xl mb-6 border border-primary/20">
-              <Lock className="text-primary w-8 h-8" />
+              <Shield className="text-primary w-8 h-8" />
             </div>
-            <h1 className="text-3xl font-header text-white uppercase tracking-[0.2em] mb-2 text-center">Admin Portal</h1>
-            <p className="text-gray-500 text-xs font-bold uppercase tracking-widest text-center">Taurus Signs Management Console</p>
+            <h1 className="text-3xl font-header text-white uppercase tracking-[0.2em] mb-2 text-center">
+                {authView === 'forgot' ? 'Reset Access' : authView === 'reset' ? 'New Password' : 'Admin Portal'}
+            </h1>
+            <p className="text-gray-500 text-xs font-bold uppercase tracking-widest text-center">
+                {authView === 'forgot' ? 'Enter email to receive reset link' : authView === 'reset' ? 'Set your new secure password' : 'Taurus Signs Management Console'}
+            </p>
           </div>
-          <form onSubmit={handleLogin} className="space-y-6 relative z-10">
-            <div className="space-y-1">
-                <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">Access Passkey</label>
-                <input 
-                type="password" 
-                placeholder="••••••••••••"
-                className="w-full bg-black/50 border border-white/10 p-5 rounded-2xl focus:border-primary text-white outline-none transition-all placeholder:text-zinc-800"
-                value={passkey}
-                onChange={(e) => setPasskey(e.target.value)}
-                required
-                />
-            </div>
-            <button className="bg-primary hover:bg-primary-dark w-full py-5 rounded-2xl text-white font-black uppercase tracking-[0.3em] text-xs transition-all active:scale-95 shadow-lg shadow-primary/20">
-              Unlock Dashboard
+
+          <form onSubmit={authView === 'forgot' ? handleForgotPassword : handleAuthAction} className="space-y-6 relative z-10">
+            {authView !== 'reset' && (
+                <div className="space-y-1">
+                    <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">Email Address</label>
+                    <div className="relative">
+                        <User className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500 w-4 h-4" />
+                        <input 
+                        type="email" 
+                        placeholder="admin@taurussigns.co.za"
+                        className="w-full bg-black/50 border border-white/10 p-5 pl-12 rounded-2xl focus:border-primary text-white outline-none transition-all placeholder:text-zinc-800"
+                        value={authEmail}
+                        onChange={(e) => setAuthEmail(e.target.value)}
+                        required
+                        />
+                    </div>
+                </div>
+            )}
+            
+            {authView !== 'forgot' && (
+                <div className="space-y-1">
+                    <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">
+                        {authView === 'reset' ? 'New Password' : 'Password'}
+                    </label>
+                    <div className="relative">
+                        <Key className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500 w-4 h-4" />
+                        <input 
+                        type="password" 
+                        placeholder="••••••••••••"
+                        className="w-full bg-black/50 border border-white/10 p-5 pl-12 rounded-2xl focus:border-primary text-white outline-none transition-all placeholder:text-zinc-800"
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
+                        required
+                        />
+                    </div>
+                </div>
+            )}
+
+            <button 
+                type="submit"
+                disabled={loading}
+                className="bg-primary hover:bg-primary-dark w-full py-5 rounded-2xl text-white font-black uppercase tracking-[0.3em] text-xs transition-all active:scale-95 shadow-lg shadow-primary/20 flex items-center justify-center gap-3 disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="animate-spin" size={16} /> : (
+                  authView === 'forgot' ? 'Send Reset Link' : 
+                  authView === 'reset' ? 'Update Password' : 
+                  'Access Dashboard'
+              )}
             </button>
+
+            <div className="text-center">
+                {authView === 'login' ? (
+                    <button type="button" onClick={() => setAuthView('forgot')} className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">
+                        Forgot Password?
+                    </button>
+                ) : (
+                    <button type="button" onClick={() => setAuthView('login')} className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 hover:text-white transition-colors">
+                        Back to Login
+                    </button>
+                )}
+            </div>
           </form>
         </motion.div>
       </div>
@@ -346,6 +468,13 @@ export default function AdminPage() {
                   <SettingsIcon size={18} />
                   <span className="font-bold text-[10px] md:text-xs uppercase tracking-widest whitespace-nowrap">Settings</span>
               </button>
+              <button 
+                onClick={() => setActiveMainTab('security')}
+                className={`flex-1 md:flex-none flex items-center justify-center md:justify-start gap-3 p-3 md:p-4 rounded-xl transition-all border ${activeMainTab === 'security' ? 'bg-primary/20 text-primary border-primary/20 shadow-lg shadow-primary/10' : 'text-gray-500 hover:text-white hover:bg-white/5 border-transparent'}`}
+              >
+                  <Shield size={18} />
+                  <span className="font-bold text-[10px] md:text-xs uppercase tracking-widest whitespace-nowrap">Security</span>
+              </button>
           </nav>
 
           <div className="pt-4 md:pt-6 border-t border-white/5 mt-auto flex flex-row md:flex-col gap-2">
@@ -379,7 +508,7 @@ export default function AdminPage() {
               </div>
               <button 
                 onClick={() => {
-                    setEditingService({ id: `item-${Date.now()}`, types: [], variations: [], sizes: [], has_custom_size: true });
+                    setEditingService({ id: `item-${Date.now()}` });
                     setActiveEditorTab('general');
                 }}
                 className="bg-primary hover:bg-primary/90 px-8 py-4 rounded-2xl flex items-center gap-3 text-xs font-black uppercase tracking-widest shadow-xl shadow-primary/20 transition-all active:scale-95"
@@ -397,7 +526,6 @@ export default function AdminPage() {
               <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 pb-20">
                 <AnimatePresence>
                 {services.map((service, idx) => {
-                  const IconComponent = getIcon(service.icon_name);
                   return (
                     <motion.div 
                       key={service.id}
@@ -409,21 +537,12 @@ export default function AdminPage() {
                       <div className="relative h-56">
                         <Image src={service.image_url} alt={service.title} fill className="object-cover opacity-60 group-hover:opacity-100 transition-all duration-700 group-hover:scale-105" />
                         <div className="absolute inset-0 bg-gradient-to-t from-zinc-900 via-transparent to-transparent" />
-                        <div className="absolute top-4 left-4">
-                            <div className="bg-primary/95 text-white p-3 rounded-xl backdrop-blur-md shadow-lg">
-                               {service.custom_icon_url ? (
-                                   <Image src={service.custom_icon_url} width={20} height={20} className="object-contain invert" alt="Icon" unoptimized />
-                               ) : (
-                                   <IconComponent size={20} />
-                               )}
-                            </div>
-                        </div>
                       </div>
                       <div className="p-8 flex-grow flex flex-col">
                         <h3 className="text-2xl font-header mb-3 uppercase tracking-tight">{service.title}</h3>
                         <p className="text-gray-500 text-xs font-medium mb-8 line-clamp-2 leading-relaxed flex-grow">{service.description}</p>
                         <div className="flex gap-3">
-                          <button onClick={() => { setEditingService(service); setActiveEditorTab('general'); setShowIconUpload(!!service.custom_icon_url); }} className="flex-1 bg-white/5 hover:bg-white/10 p-3 rounded-xl flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest transition-all border border-white/5 active:scale-95">
+                          <button onClick={() => { setEditingService(service); setActiveEditorTab('general'); }} className="flex-1 bg-white/5 hover:bg-white/10 p-3 rounded-xl flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest transition-all border border-white/5 active:scale-95">
                             <Edit2 size={12} /> Edit Detail
                           </button>
                           <button onClick={() => setServiceToDelete(service)} className="p-3 bg-red-600/10 hover:bg-red-600/20 text-red-500 border border-red-500/10 rounded-xl transition-all active:scale-95">
@@ -536,17 +655,18 @@ export default function AdminPage() {
                         <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">Display Public Email</label>
                         <input className="w-full bg-black/40 border border-white/10 p-5 rounded-2xl outline-none focus:border-primary transition-all font-bold" value={settings.contact_email} onChange={e => setSettings({...settings, contact_email: e.target.value})} />
                     </div>
-                    <div className="space-y-2 opacity-50 cursor-not-allowed">
+                    <div className="space-y-2">
                         <div className="flex justify-between items-center ml-1">
                             <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest">Quote Recipient Email</label>
-                            <span className="text-[8px] font-bold text-primary uppercase bg-primary/10 px-2 py-0.5 rounded">Locked</span>
+                            <span className="text-[8px] font-bold text-accent uppercase bg-accent/10 px-2 py-0.5 rounded">Multiple Supported</span>
                         </div>
                         <input 
-                            className="w-full bg-black/40 border border-white/10 p-5 rounded-2xl outline-none transition-all font-bold cursor-not-allowed" 
+                            className="w-full bg-black/40 border border-white/10 p-5 rounded-2xl outline-none focus:border-primary transition-all font-bold" 
                             value={settings.quote_recipient_email} 
-                            disabled 
-                            title="This field is locked until a dedicated mail server is configured."
+                            onChange={e => setSettings({...settings, quote_recipient_email: e.target.value})}
+                            placeholder="email1@test.com, email2@test.com"
                         />
+                        <p className="text-[8px] text-gray-600 font-bold uppercase tracking-widest mt-1 ml-1">Separate multiple emails with a comma.</p>
                     </div>
                     <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">Landline Number</label>
@@ -588,6 +708,7 @@ export default function AdminPage() {
                  </div>
                 </section>
 
+
                 <div className="flex justify-end pt-10">
                   <button 
                     onClick={handleSaveSettings}
@@ -599,6 +720,100 @@ export default function AdminPage() {
                   </button>
                 </div>
               </div>
+            )}
+          </motion.div>
+        )}
+
+        {/* --- Security & Maintenance Tab --- */}
+        {activeMainTab === 'security' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-4xl mx-auto pb-20">
+            <header className="mb-12">
+              <h1 className="text-4xl md:text-5xl font-header uppercase tracking-tighter mb-2">Security & Ops</h1>
+              <p className="text-gray-500 text-sm font-medium">Protect your access and maintain system integrity</p>
+            </header>
+
+            <div className="flex gap-4 mb-8">
+                {[{ id: 'password', label: 'Credentials', icon: Key }, { id: 'maintenance', label: 'Maintenance', icon: RefreshCcw }].map(tab => (
+                    <button 
+                        key={tab.id}
+                        onClick={() => setActiveSecurityTab(tab.id as any)}
+                        className={`px-8 py-4 rounded-2xl flex items-center gap-3 text-xs font-black uppercase tracking-widest transition-all ${activeSecurityTab === tab.id ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'bg-zinc-900 text-zinc-500 hover:text-white'}`}
+                    >
+                        <tab.icon size={16} />
+                        {tab.label}
+                    </button>
+                ))}
+            </div>
+
+            {activeSecurityTab === 'password' && (
+                <div className="space-y-8">
+                    <section className="bg-zinc-900/40 p-10 rounded-[2.5rem] border border-white/5 space-y-8">
+                        <div className="flex items-center gap-4 mb-2">
+                            <div className="w-10 h-10 bg-primary/20 text-primary rounded-xl flex items-center justify-center border border-primary/10">
+                            <Key size={18} />
+                            </div>
+                            <h2 className="text-2xl font-header uppercase tracking-tighter">Change Admin Password</h2>
+                        </div>
+                        <p className="text-gray-500 text-xs font-bold uppercase tracking-widest leading-relaxed">
+                            Updating this will change the password for your current Supabase Auth account.
+                        </p>
+                        
+                        <div className="space-y-6">
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">New Password</label>
+                                <input 
+                                    id="new-password-input"
+                                    type="password" 
+                                    className="w-full bg-black/40 border border-white/10 p-5 rounded-2xl outline-none focus:border-primary transition-all font-bold" 
+                                    placeholder="Minimum 6 characters" 
+                                />
+                            </div>
+                            <button 
+                                onClick={() => {
+                                    const input = document.getElementById('new-password-input') as HTMLInputElement;
+                                    handleUpdatePassword(input.value);
+                                    input.value = '';
+                                }}
+                                className="bg-primary hover:bg-primary/90 px-10 py-5 rounded-2xl flex items-center gap-3 text-xs font-black uppercase tracking-widest transition-all active:scale-95"
+                            >
+                                <Save size={16} />
+                                Update Credentials
+                            </button>
+                        </div>
+                    </section>
+                </div>
+            )}
+
+            {activeSecurityTab === 'maintenance' && (
+                <div className="space-y-8">
+                    <section className="bg-zinc-900/40 p-10 rounded-[2.5rem] border border-white/5 space-y-8">
+                        <div className="flex items-center gap-4 mb-2">
+                            <div className="w-10 h-10 bg-accent/20 text-accent rounded-xl flex items-center justify-center border border-accent/10">
+                            <RefreshCcw size={18} />
+                            </div>
+                            <h2 className="text-2xl font-header uppercase tracking-tighter">Factory Reset Console</h2>
+                        </div>
+                        <p className="text-gray-500 text-xs font-bold uppercase tracking-widest leading-relaxed">
+                            Use these to restore specific site sections if the content becomes corrupted or messy.
+                        </p>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="p-8 bg-black/40 border border-white/5 rounded-3xl space-y-4">
+                                <h3 className="font-header text-lg uppercase tracking-widest">Restore Services</h3>
+                                <p className="text-[10px] text-gray-500 font-medium leading-relaxed">
+                                    Replaces all current services with the original 11 categories (Industrial, Fleet, etc).
+                                </p>
+                                <button 
+                                    onClick={handleResetServices}
+                                    className="w-full py-4 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl text-[10px] font-black uppercase tracking-[0.2em] transition-all"
+                                >
+                                    Re-Populate Original Services
+                                </button>
+                            </div>
+
+                        </div>
+                    </section>
+                </div>
             )}
           </motion.div>
         )}
@@ -615,7 +830,7 @@ export default function AdminPage() {
             </div>
             <div className="flex flex-col md:flex-row min-h-[500px]">
                 <div className="w-full md:w-64 border-b md:border-b-0 md:border-r border-white/5 p-6 space-y-2">
-                    {[{ id: 'general', label: 'General Info', icon: FileText },{ id: 'media', label: 'Media & Assets', icon: ImageIcon },{ id: 'options', label: 'Configuration', icon: SettingsIcon }].map(tab => (
+                    {[{ id: 'general', label: 'General Info', icon: FileText },{ id: 'media', label: 'Media & Assets', icon: ImageIcon }].map(tab => (
                         <button key={tab.id} onClick={() => setActiveEditorTab(tab.id as EditorTab)} className={`w-full flex items-center gap-4 p-4 rounded-2xl text-xs font-bold uppercase tracking-widest transition-all ${activeEditorTab === tab.id ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}>
                             <tab.icon size={16} />{tab.label}
                         </button>
@@ -653,28 +868,7 @@ export default function AdminPage() {
                     {activeEditorTab === 'media' && (
                         <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="space-y-12">
                             <AssetUpload label="Main Showcase Image" value={editingService.image_url || ''} onUpload={(url) => setEditingService({...editingService, image_url: url})} folder="images" />
-                            <div className="space-y-6">
-                                <div className="flex justify-between items-end border-b border-white/5 pb-4"><label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">Identity Icon</label><button onClick={() => setShowIconUpload(!showIconUpload)} className="text-[10px] font-black uppercase text-primary tracking-widest hover:brightness-125 transition-all">{showIconUpload ? "Choose from Lucide" : "Upload Custom SVG"}</button></div>
-                                {showIconUpload ? <AssetUpload label="Custom SVG Upload" value={editingService.custom_icon_url || ''} onUpload={(url) => setEditingService({...editingService, custom_icon_url: url, icon_name: ''})} folder="icons" isSVG accept=".svg" /> : <IconPicker value={editingService.icon_name || ''} onChange={(name) => setEditingService({...editingService, icon_name: name, custom_icon_url: undefined})} onUploadToggle={() => setShowIconUpload(true)} />}
-                            </div>
                         </motion.div>
-                    )}
-                    {activeEditorTab === 'options' && (
-                        <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="space-y-12"><div className="bg-white/5 p-8 rounded-3xl border border-white/5 space-y-10"><OptionListBuilder title="Material Types" options={editingService.types || []} onChange={(opts) => setEditingService({...editingService, types: opts})} /><div className="h-px bg-white/5" /><OptionListBuilder title="Product Variations" options={editingService.variations || []} onChange={(opts) => setEditingService({...editingService, variations: opts})} accentColor="accent" /><div className="h-px bg-white/5" /><OptionListBuilder title="Standard Sizes" options={editingService.sizes || []} onChange={(opts) => setEditingService({...editingService, sizes: opts})} />
-<div className="mt-8 flex items-center justify-between p-6 bg-primary/5 border border-primary/20 rounded-2xl group hover:border-primary/40 transition-all">
-    <div className="space-y-1">
-        <h4 className="text-xs font-black uppercase tracking-widest text-white">Enable Custom Sizing</h4>
-        <p className="text-[10px] text-gray-500 font-medium uppercase tracking-tight">Allow clients to specify custom width/height for this product</p>
-    </div>
-    <div 
-        onClick={() => setEditingService({...editingService, has_custom_size: !editingService.has_custom_size})}
-        className={`w-14 h-8 rounded-full transition-all relative flex items-center px-1 cursor-pointer ${editingService.has_custom_size ? 'bg-primary' : 'bg-zinc-800'}`}
-    >
-        <div className={`w-6 h-6 bg-white rounded-full shadow-lg transition-transform duration-300 ${editingService.has_custom_size ? 'translate-x-6' : 'translate-x-0'}`} />
-    </div>
-</div>
-</div>
-</motion.div>
                     )}
                 </div>
             </div>
