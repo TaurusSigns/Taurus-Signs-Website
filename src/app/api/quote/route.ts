@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import { supabase } from '@/lib/supabase';
+import path from 'path';
+import fs from 'fs';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
@@ -45,7 +49,7 @@ export async function POST(request: Request) {
           
           <!-- Premium Brand Header -->
           <div style="background: linear-gradient(135deg, #B22222 0%, #800000 100%); padding: 50px 40px; text-align: center; border-bottom: 3px solid #FFD700;">
-            <img src="${siteUrl}/images/logo.png" alt="Taurus Signs" style="width: 140px; margin-bottom: 25px; filter: brightness(0) invert(1);">
+            <img src="cid:logo" alt="Taurus Signs" style="width: 140px; margin-bottom: 25px;">
             <div style="height: 1px; width: 40px; background-color: rgba(255,255,255,0.3); margin: 0 auto 20px auto;"></div>
             <h1 style="color: #ffffff; margin: 0; font-size: 28px; text-transform: uppercase; letter-spacing: 6px; font-weight: 900; line-height: 1;">Project Brief</h1>
             <p style="color: rgba(255,255,255,0.6); margin: 15px 0 0 0; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 3px;">Inquiry Received: ${dateStr} at ${timeStr}</p>
@@ -132,7 +136,14 @@ export async function POST(request: Request) {
       from: `"Taurus Online Inquiry" <${process.env.SMTP_USER}>`, 
       to: recipientEmail, 
       subject: `Project Brief: ${name || whatsapp || email}`, 
-      html: messageHtml, 
+      html: messageHtml,
+      attachments: [
+        {
+          filename: 'logo.png',
+          path: path.join(process.cwd(), 'public', 'images', 'logo.png'),
+          cid: 'logo'
+        }
+      ]
     });
 
     console.log("Message sent: %s", info.messageId);
