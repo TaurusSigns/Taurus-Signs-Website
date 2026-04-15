@@ -7,12 +7,10 @@ import { motion, useScroll, useTransform, useSpring, useMotionValue, useInView }
 import { ArrowRight } from "lucide-react";
 import { useModal } from "@/context/ModalContext";
 import { Service } from "@/lib/supabase";
-import { useSettings } from "@/hooks/useSettings";
 
 
 export default function Home() {
   const { openQuoteModal } = useModal();
-  const { settings } = useSettings();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const { scrollY } = useScroll();

@@ -11,7 +11,7 @@ import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import AssetUpload from '@/components/admin/AssetUpload';
 import { supabase } from '@/lib/supabase';
-import { DEFAULT_SERVICES, DEFAULT_SETTINGS } from '@/data/defaults';
+import { DEFAULT_SERVICES } from '@/data/defaults';
 
 // --- Interfaces ---
 
@@ -155,9 +155,10 @@ export default function AdminPage() {
             setIsAuthenticated(true);
             fetchData();
         }
-    } catch (err: any) {
-        console.error("Auth Error:", err);
-        alert(err.message || "Authentication failed. If you just signed up, check your email for a confirmation link!");
+    } catch (err: unknown) {
+        const error = err as { message?: string };
+        console.error("Auth Error:", error);
+        alert(error.message || "Authentication failed. If you just signed up, check your email for a confirmation link!");
     } finally {
         setLoading(false);
     }
@@ -174,8 +175,9 @@ export default function AdminPage() {
           if (error) throw error;
           alert("Password reset email sent! Please check your inbox.");
           setAuthView('login');
-      } catch (err: any) {
-          alert(err.message || "Failed to send reset email.");
+      } catch (err: unknown) {
+          const error = err as { message?: string };
+          alert(error.message || "Failed to send reset email.");
       } finally {
           setLoading(false);
       }
@@ -300,8 +302,9 @@ export default function AdminPage() {
         const { error } = await supabase.auth.updateUser({ password: newPassword });
         if (error) throw error;
         alert("Password updated successfully.");
-    } catch (err: any) {
-        alert(err.message || "Failed to update password");
+    } catch (err: unknown) {
+        const error = err as { message?: string };
+        alert(error.message || "Failed to update password");
     } finally {
         setLoading(false);
     }
@@ -321,8 +324,9 @@ export default function AdminPage() {
 
         alert("Services restored to factory default.");
         fetchData();
-    } catch (err: any) {
-        alert("Reset failed: " + err.message);
+    } catch (err: unknown) {
+        const error = err as { message?: string };
+        alert("Reset failed: " + error.message);
     } finally {
         setLoading(false);
     }
@@ -736,7 +740,7 @@ export default function AdminPage() {
                 {[{ id: 'password', label: 'Credentials', icon: Key }, { id: 'maintenance', label: 'Maintenance', icon: RefreshCcw }].map(tab => (
                     <button 
                         key={tab.id}
-                        onClick={() => setActiveSecurityTab(tab.id as any)}
+                        onClick={() => setActiveSecurityTab(tab.id as 'password' | 'maintenance')}
                         className={`px-8 py-4 rounded-2xl flex items-center gap-3 text-xs font-black uppercase tracking-widest transition-all ${activeSecurityTab === tab.id ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'bg-zinc-900 text-zinc-500 hover:text-white'}`}
                     >
                         <tab.icon size={16} />

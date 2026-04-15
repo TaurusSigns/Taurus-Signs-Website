@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import { supabase } from '@/lib/supabase';
 import path from 'path';
-import fs from 'fs';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +21,6 @@ export async function POST(request: Request) {
       .single();
 
     const recipientEmail = settings?.quote_recipient_email || settings?.contact_email || process.env.SMTP_USER;
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://taurussigns.co.za';
 
     if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
       console.error("Nodemailer missing SMTP configuration");
@@ -104,7 +102,7 @@ export async function POST(request: Request) {
                   <h3 style="color: #ffffff; font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; margin: 0;">Media Assets (${attachments.length})</h3>
                 </div>
                 <div style="display: flex; flex-wrap: wrap; gap: 15px;">
-                    ${attachments.map((file: any) => `
+                    ${attachments.map((file: { url: string; name: string }) => `
                         <a href="${file.url}" style="display: block; width: 100%; padding: 18px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; color: #ffffff; text-decoration: none; margin-bottom: 12px; transition: background 0.2s ease;">
                             <table style="width: 100%;">
                                 <tr>

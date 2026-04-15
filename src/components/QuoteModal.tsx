@@ -5,12 +5,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import { X, MessageSquare, Loader2, Plus } from "lucide-react";
 import { useModal } from "@/context/ModalContext";
-import { useSettings } from "@/hooks/useSettings";
+
 import { supabase } from "@/lib/supabase";
 
 const QuoteModal = () => {
   const { isQuoteModalOpen, closeQuoteModal, selectedService } = useModal();
-  const { settings } = useSettings();
+
 
   const [personalInfo, setPersonalInfo] = useState({
     name: "",

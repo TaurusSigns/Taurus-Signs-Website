@@ -1,4 +1,4 @@
-import { Shield, Truck, Zap, AlertTriangle, Hash, Flag, Maximize, FileText, Star, Shirt, Layers } from "lucide-react";
+
 
 export const DEFAULT_SETTINGS = {
   contact_email: "info@taurussigns.co.za",

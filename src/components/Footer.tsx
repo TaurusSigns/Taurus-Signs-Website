@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import Image from "next/image";
-import { Mail, Phone, MapPin, Facebook, PhoneOutgoing, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useModal } from "@/context/ModalContext";
 import { useSettings } from "@/hooks/useSettings";
 
@@ -20,7 +20,7 @@ const Footer = () => {
     );
   }
 
-  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(settings.address_physical + " Taurus Signs")}`;
+
 
 
   return (

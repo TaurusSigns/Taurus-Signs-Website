@@ -26,7 +26,7 @@ async function sync() {
     id: s.id,
     title: s.title,
     description: s.description,
-    icon_name: (s.icon as any).displayName || (s.icon as any).name || 'Shield',
+    icon_name: (s.icon as { displayName?: string; name?: string }).displayName || (s.icon as { displayName?: string; name?: string }).name || 'Shield',
     image_url: s.image,
     types: s.types,
     variations: s.variations,
