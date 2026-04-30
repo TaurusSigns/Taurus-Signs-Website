@@ -5,6 +5,7 @@ import AdminLayoutHider from "@/components/AdminLayoutHider";
 import LoadingScreen from "@/components/LoadingScreen";
 import CustomCursor from "@/components/CustomCursor";
 import ScrollProgress from "@/components/ScrollProgress";
+import { Analytics } from '@vercel/analytics/next';
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const anton = Anton({ weight: "400", subsets: ["latin"], variable: "--font-anton" });
@@ -38,6 +39,7 @@ export default function RootLayout({
           <QuoteModal />
           <ContactModal />
         </ModalProvider>
+        <Analytics />
       </body>
     </html>
   );
